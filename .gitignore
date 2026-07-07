@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.metaflow/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+.env
+*.duckdb.wal
+*.parquet
+*.pkl
+models/*.json
+reports/*.csv
+data/warehouse/*.duckdb

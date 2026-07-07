@@ -1,0 +1,9 @@
+pandas
+numpy
+scikit-learn
+pyyaml
+duckdb
+pyarrow
+streamlit
+pytest
+metaflow==2.19.35

@@ -1,0 +1,8 @@
+experiment:
+  alpha: 0.05
+  power: 0.8
+  primary_metric: watch_hours_per_user
+  guardrail_metrics:
+    - buffering_rate
+    - cancellation_rate
+

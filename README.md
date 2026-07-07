@@ -1,0 +1,4 @@
+# Netflix Recommender Experimentation Platform
+
+Synthetic Netflix-style recommender system and experimentation platform for data generation, feature engineering, recommendation models, ranking evaluation, A/B testing, and monitoring.
+

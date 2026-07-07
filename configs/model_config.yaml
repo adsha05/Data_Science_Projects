@@ -1,0 +1,9 @@
+models:
+  popularity:
+    top_k: 50
+  matrix_factorization:
+    factors: 64
+    epochs: 20
+  ranker:
+    objective: binary
+
