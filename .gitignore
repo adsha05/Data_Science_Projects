@@ -7,9 +7,12 @@ __pycache__/
 .venv/
 venv/
 .env
+.DS_Store
 *.duckdb.wal
 *.parquet
 *.pkl
 models/*.json
 reports/*.csv
 data/warehouse/*.duckdb
+notebooks/data/
+notebooks/reports/

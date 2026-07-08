@@ -43,6 +43,15 @@ REQUIRED_WATCH_EVENT_COLUMNS = [
     "was_recommended",
 ]
 
+REQUIRED_SEARCH_EVENT_COLUMNS = [
+    "search_id",
+    "user_id",
+    "search_timestamp",
+    "query_text",
+    "results_returned",
+    "clicked_result",
+]
+
 
 def load_bronze_data(base_path: str = "data/bronze") -> dict:
     """
@@ -53,11 +62,13 @@ def load_bronze_data(base_path: str = "data/bronze") -> dict:
     users = pd.read_parquet(base / "users" / "users.parquet")
     titles = pd.read_parquet(base / "titles" / "titles.parquet")
     watch_events = pd.read_parquet(base / "watch_events" / "watch_events.parquet")
+    search_events = pd.read_parquet(base / "search_events" / "search_events.parquet")
 
     return {
         "users": users,
         "titles": titles,
         "watch_events": watch_events,
+        "search_events": search_events,
     }
 
 
@@ -207,6 +218,47 @@ def validate_watch_events(
     return results
 
 
+def validate_search_events(search_events: pd.DataFrame, users: pd.DataFrame) -> list:
+    """
+    Data quality checks for search events.
+    """
+    results = []
+    results.extend(_column_check(search_events, REQUIRED_SEARCH_EVENT_COLUMNS, "search_events"))
+
+    valid_user_ids = set(users["user_id"])
+
+    duplicate_searches = search_events["search_id"].duplicated().sum()
+    missing_search_ids = search_events["search_id"].isna().sum()
+    invalid_user_refs = (~search_events["user_id"].isin(valid_user_ids)).sum()
+    missing_query_text = search_events["query_text"].isna().sum()
+    invalid_results_returned = (search_events["results_returned"] < 0).sum()
+    invalid_clicked_flag = (~search_events["clicked_result"].isin([0, 1])).sum()
+
+    search_timestamps = pd.to_datetime(search_events["search_timestamp"], errors="coerce")
+    invalid_timestamps = search_timestamps.isna().sum()
+
+    checks = [
+        ("unique_search_id", duplicate_searches == 0, duplicate_searches, "Duplicate search_id values"),
+        ("missing_search_id", missing_search_ids == 0, missing_search_ids, "Missing search_id values"),
+        ("valid_user_foreign_key", invalid_user_refs == 0, invalid_user_refs, "search_events.user_id must exist in users"),
+        ("missing_query_text", missing_query_text == 0, missing_query_text, "Missing query_text values"),
+        ("valid_results_returned", invalid_results_returned == 0, invalid_results_returned, "results_returned must be non-negative"),
+        ("valid_clicked_result_flag", invalid_clicked_flag == 0, invalid_clicked_flag, "clicked_result must be 0 or 1"),
+        ("valid_search_timestamp", invalid_timestamps == 0, invalid_timestamps, "search_timestamp must be valid"),
+    ]
+
+    for check_name, passed, issue_count, details in checks:
+        results.append({
+            "table_name": "search_events",
+            "check_name": check_name,
+            "status": "PASS" if passed else "FAIL",
+            "issue_count": int(issue_count),
+            "details": details,
+        })
+
+    return results
+
+
 def run_data_quality_checks(data: dict) -> pd.DataFrame:
     """
     Run all validation checks and return a report.
@@ -214,11 +266,13 @@ def run_data_quality_checks(data: dict) -> pd.DataFrame:
     users = data["users"]
     titles = data["titles"]
     watch_events = data["watch_events"]
+    search_events = data["search_events"]
 
     results = []
     results.extend(validate_users(users))
     results.extend(validate_titles(titles))
     results.extend(validate_watch_events(watch_events, users, titles))
+    results.extend(validate_search_events(search_events, users))
 
     return pd.DataFrame(results)
 
@@ -233,6 +287,7 @@ def create_silver_tables(data: dict) -> dict:
     users = data["users"].copy()
     titles = data["titles"].copy()
     watch_events = data["watch_events"].copy()
+    search_events = data["search_events"].copy()
 
     # Users cleaning
     users = users.drop_duplicates(subset=["user_id"])
@@ -280,10 +335,20 @@ def create_silver_tables(data: dict) -> dict:
     watch_events["is_completed"] = (watch_events["event_type"] == "complete").astype(int)
     watch_events["is_abandoned"] = (watch_events["event_type"] == "abandon").astype(int)
 
+    # Search events cleaning
+    search_events = search_events.drop_duplicates(subset=["search_id"])
+    search_events["search_timestamp"] = pd.to_datetime(search_events["search_timestamp"], errors="coerce")
+    search_events = search_events.dropna(subset=["search_id", "user_id", "search_timestamp", "query_text"])
+    search_events = search_events[search_events["user_id"].isin(valid_user_ids)]
+    search_events = search_events[search_events["results_returned"] >= 0]
+    search_events = search_events[search_events["clicked_result"].isin([0, 1])]
+    search_events["search_date"] = search_events["search_timestamp"].dt.date
+
     return {
         "users_clean": users,
         "titles_clean": titles,
         "watch_events_clean": watch_events,
+        "search_events_clean": search_events,
     }
 
 
