@@ -44,6 +44,8 @@ def build_gold_feature_tables(silver_path: str | Path, gold_path: str | Path) ->
         "recommended_share",
     ]
     user_features[user_feature_cols] = user_features[user_feature_cols].fillna(0)
+    user_features["is_cold_start_user"] = user_features["total_watch_events"].between(1, 2)
+    user_features["is_power_user"] = user_features["total_watch_events"] > 30
     user_features["days_since_last_watch"] = (
         watch_events["event_timestamp"].max() - pd.to_datetime(user_features["last_watch_timestamp"])
     ).dt.days.fillna(999).astype(int)
